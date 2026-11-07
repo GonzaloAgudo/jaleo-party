@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#140b26">
+  <title>Jaleo Party</title>
+  <meta name="description" content="Minijuegos de fiesta: la tele es la pantalla, los móviles son los mandos.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎉</text></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bungee&family=Rubik:wght@400;600;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body class="landing">
+  <main class="start">
+    <div class="logo big">JALEO<small>party</small></div>
+    <p class="tag">13 minijuegos para destrozar amistades. Un ordenador o una tele hace de pantalla y los móviles de mandos.</p>
+    <div class="choose">
+      <a class="btn huge" id="tv" href="host.html">📺 Esta es la pantalla<small>Crear sala</small></a>
+      <a class="btn huge alt" id="ph" href="play.html">📱 Esto es un mando<small>Unirme con un código</small></a>
+    </div>
+    <p class="small">Necesitas la pantalla grande con sonido y un móvil por jugador. Los sensores del móvil funcionan mejor en Chrome (Android) y Safari (iPhone).</p>
+  </main>
+  <script>
+    const c = new URLSearchParams(location.search).get('c');
+    if (c) location.replace('play.html?c=' + encodeURIComponent(c));
+    if (matchMedia('(pointer: coarse)').matches) document.getElementById('ph').after(document.getElementById('tv'));
+  </script>
+</body>
+</html>
