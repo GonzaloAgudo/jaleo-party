@@ -60,6 +60,33 @@ function askSensors() {
   return Promise.all(ps);
 }
 
+// Micrófono (para los juegos de gritar). Se pide desde un toque del usuario.
+const mic = { analyser: null, buf: null, denied: false };
+async function askMic() {
+  if (mic.analyser || mic.denied) return;
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+    const ac = new (window.AudioContext || window.webkitAudioContext)();
+    await ac.resume();
+    const src = ac.createMediaStreamSource(stream);
+    mic.analyser = ac.createAnalyser();
+    mic.analyser.fftSize = 1024;
+    mic.buf = new Float32Array(mic.analyser.fftSize);
+    src.connect(mic.analyser);
+  } catch (e) {
+    console.warn('micro', e);
+    mic.denied = true;
+  }
+}
+// Volumen actual en decibelios (aprox. -100 silencio absoluto, 0 saturación).
+function micDb() {
+  if (!mic.analyser) return null;
+  mic.analyser.getFloatTimeDomainData(mic.buf);
+  let s = 0;
+  for (let i = 0; i < mic.buf.length; i++) s += mic.buf[i] * mic.buf[i];
+  return 20 * Math.log10(Math.sqrt(s / mic.buf.length) + 1e-6);
+}
+
 let wakeLock = null;
 async function keepAwake() {
   try { wakeLock = await navigator.wakeLock?.request('screen'); } catch { /* sin soporte */ }
@@ -265,10 +292,17 @@ function intro() {
       <h2>${esc(g.name)}</h2>
       <ul class="how">${g.how.map((h) => `<li>${h}</li>`).join('')}</ul>
       ${g.sensors && !sensor.motionSeen && !sensor.orientSeen ? '<p class="warn">⚠️ Tu móvil no está mandando sensores. Se usarán botones de emergencia.</p>' : ''}
+      ${g.mic ? '<p class="warn">🎤 Este juego usa el micrófono: al pulsar «¡Listo!», permítelo.</p>' : ''}
       ${inRoster ? '<button class="btn huge" id="rdy">¡Listo!</button>' : '<p>Esta ronda te toca mirar 👀</p>'}
     </div>`;
   const b = document.getElementById('rdy');
-  if (b) b.onclick = () => { send('sys:ready'); b.disabled = true; b.textContent = '✅ Esperando al resto…'; navigator.vibrate?.(30); };
+  if (b) b.onclick = () => {
+    if (g.mic) askMic();
+    send('sys:ready');
+    b.disabled = true;
+    b.textContent = '✅ Esperando al resto…';
+    navigator.vibrate?.(30);
+  };
 }
 
 function results(vip) {
@@ -360,6 +394,10 @@ function mountGame() {
     onCleanup: (fn) => cleanups.push(fn),
     motion(fn) { motionSubs.add(fn); cleanups.push(() => motionSubs.delete(fn)); },
     orient(fn) { orientSubs.add(fn); cleanups.push(() => orientSubs.delete(fn)); },
+    // Llama a fn(db) unas 25 veces por segundo mientras haya micrófono.
+    mic(fn) { C.every(40, () => { const db = micDb(); if (db !== null) fn(db); }); },
+    hasMic: () => !!mic.analyser,
+    askMic,
     // Inclinación calibrada: x/y entre -1 y 1, como una canica sobre la mesa.
     tilt(fn, sens = 22) {
       let b0 = null;

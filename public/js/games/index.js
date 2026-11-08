@@ -12,6 +12,13 @@ import garabatos from './garabatos.js';
 import zombis from './zombis.js';
 import barra from './barra.js';
 import soga from './soga.js';
+import avaricia from './avaricia.js';
+import simon from './simon.js';
+import pesca from './pesca.js';
+import atraco from './atraco.js';
+import autos from './autos.js';
+import tabu from './tabu.js';
+import berrido from './berrido.js';
 
 export const TAGS = {
   vs: { label: 'TODOS CONTRA TODOS', color: '#ff3b6b' },
@@ -20,5 +27,5 @@ export const TAGS = {
   social: { label: 'SOCIAL', color: '#ffb000' },
 };
 
-export const GAME_LIST = [sumo, duelo, champan, bomba, carrera, daltonico, zombis, barra, soga, probable, farol, impostor, garabatos];
+export const GAME_LIST = [sumo, duelo, champan, bomba, carrera, daltonico, autos, pesca, atraco, berrido, avaricia, zombis, barra, simon, soga, probable, farol, impostor, garabatos, tabu];
 export const GAMES = Object.fromEntries(GAME_LIST.map((g) => [g.id, g]));

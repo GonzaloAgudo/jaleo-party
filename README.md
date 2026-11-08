@@ -13,7 +13,7 @@ Juego de fiesta estilo «party game» para jugar con amigos: un ordenador o una 
 
 Atajos en la pantalla grande: `Espacio` salta la espera, `Esc` cancela el minijuego actual. Clic en un jugador del lobby para echarlo.
 
-## Minijuegos (13)
+## Minijuegos (20)
 
 | | Juego | Tipo | Mecánica |
 |---|---|---|---|
@@ -23,15 +23,22 @@ Atajos en la pantalla grande: `Espacio` salta la espera, `Esc` cancela el miniju
 | 💣 | La Bomba | Todos contra todos | Patata caliente: supera una prueba en el móvil y endósale la bomba a alguien |
 | 🏃 | 100 Metros Vallas | Todos contra todos | Alterna IZQ/DER para correr y da un tirón al móvil para saltar vallas |
 | 🎨 | Daltónico | Todos contra todos | Efecto Stroop: ¿color de la tinta o lo que pone? Los botones también mienten |
+| 🏎️ | Autos Locos | Todos contra todos | El móvil es el volante: esquiva conos, vacas y patrullas y coge birras |
+| 🎣 | La Pesca | Todos contra todos | Tirón para lanzar, tirón para enganchar y girar el móvil para recoger sin romper el sedal |
+| 💰 | El Atraco | Todos contra todos | Gira el móvil como la rueda de una caja fuerte guiándote por la vibración y el «caliente/frío» |
+| 🗣️ | El Berrido | Todos contra todos | Tu cohete sube cuanto más gritas al micro: mantenlo dentro del túnel |
+| 🚀 | La Avaricia | Todos contra todos | El multiplicador sube hasta que el cohete explota: salta a tiempo para cobrar |
 | 🧟 | Apocalipsis en el Bar | Cooperativo | El móvil es una pistola (giroscopio): apunta a la tele, toca para disparar, agita para recargar |
 | 🍹 | Barra Libre | Cooperativo | Cada uno tiene unas botellas: echad los ingredientes en orden y agitad para servir |
+| 🧠 | Simón Borracho | Cooperativo | Repetid entre todos una secuencia de colores repartidos entre los móviles |
 | 🪢 | Tira y Afloja | Por equipos | Agita el móvil como un loco para ganar la cuerda. Al mejor de 3 |
 | 🫵 | ¿Quién es Más Probable? | Social | Votación secreta con preguntas incómodas; puntos por coincidir con la mayoría |
 | 🤥 | Farol | Social | Inventa una respuesta falsa a un dato real y caza la verdad entre las mentiras |
 | 🕵️ | El Impostor | Social | Todos tienen una palabra secreta menos uno. Hablad, sospechad y votad |
 | ✏️ | Garabatos | Social | Dibuja en el móvil (se ve en directo en la tele) y los demás adivinan escribiendo |
+| 🤐 | Palabra Prohibida | Social | Explica palabras sin decir las prohibidas mientras un censor te vigila |
 
-Si un móvil no da sensores (o pruebas en ordenador), cada juego muestra botones de emergencia.
+Si un móvil no da sensores o micrófono (o pruebas en ordenador), cada juego muestra botones de emergencia. El Berrido pide permiso de micrófono al pulsar «¡Listo!».
 
 ## Tecnología
 
