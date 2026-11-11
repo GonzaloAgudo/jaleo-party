@@ -2,6 +2,7 @@
 import { r, D, now } from './fb.js';
 import { esc, el, shuffle, pick, sleep, sfx, say, audio, setMuted, muted, setVoice, voiceOn, avatarHtml, COLORS } from './util.js';
 import { GAMES, GAME_LIST, TAGS } from './games/index.js';
+import { runBoard } from './board.js';
 
 const app = document.getElementById('app');
 const fx = document.getElementById('fx');
@@ -171,9 +172,12 @@ function dispatch(e) {
   if (e.t.startsWith('sys:')) {
     const isVip = e.p === state.vip;
     if (e.t === 'sys:pick' && state.phase === 'lobby' && isVip) {
-      if (d.fiesta) startFiesta(d.fiesta); else if (d.game) startSingle(d.game);
+      if (d.board) startBoard(); else if (d.fiesta) startFiesta(d.fiesta); else if (d.game) startSingle(d.game);
     } else if (e.t === 'sys:abort' && isVip && state.phase === 'play') {
       abortGame?.();
+    } else if (e.t === 'sys:lobby' && isVip && state.phase === 'board') {
+      quitToLobby = true;
+      sysHandler?.skip?.();
     } else if (sysHandler?.ev) {
       sysHandler.ev(e.p, e.t, d, isVip);
     }
@@ -217,6 +221,7 @@ function lobby() {
           <button class="btn" data-f="5">🎉 Fiesta rápida<small>5 juegos al azar</small></button>
           <button class="btn" data-f="8">🔥 Fiesta larga<small>8 juegos al azar</small></button>
           <button class="btn" data-f="99">💀 Maratón<small>todos los juegos</small></button>
+          <button class="btn alt" data-b="1">🎲 Tablero<small>dados, casillas y minijuegos</small></button>
         </div>
         <div class="ggrid">
           ${GAME_LIST.map((g) => `
@@ -230,6 +235,7 @@ function lobby() {
     </div>`;
   app.querySelectorAll('[data-f]').forEach((b) => { b.onclick = () => startFiesta(+b.dataset.f); });
   app.querySelectorAll('[data-g]').forEach((b) => { b.onclick = () => startSingle(b.dataset.g); });
+  app.querySelector('[data-b]').onclick = () => startBoard();
   renderPlayers();
 }
 
@@ -273,6 +279,37 @@ async function startFiesta(n) {
   }
 }
 
+async function startBoard() {
+  if (busy) return;
+  if (!online().length) return banner('Primero que entre alguien 🙄', 1800);
+  busy = true;
+  quitToLobby = false;
+  try {
+    const upd = {};
+    for (const p of allPlayers()) upd[`players/${p.id}/score`] = 0;
+    await D.update(r(ROOT()), upd);
+    await setState({ phase: 'board', game: null });
+    await runBoard({
+      app,
+      online,
+      isOn: (id) => !!players[id]?.on,
+      player: (id) => (players[id]?.name ? { id, ...players[id] } : null),
+      setState,
+      setSys: (h) => { sysHandler = h; },
+      runGame,
+      finalScreen,
+      say,
+      sfx,
+      confetti,
+      quit: () => quitToLobby,
+    });
+  } catch (e) { console.error(e); } finally {
+    busy = false;
+    await setState({ phase: 'lobby', game: null });
+    lobby();
+  }
+}
+
 async function startSingle(id) {
   if (busy) return;
   if (!online().length) return banner('Primero que entre alguien 🙄', 1800);
@@ -285,12 +322,12 @@ async function startSingle(id) {
   }
 }
 
-async function runGame(g, idx, total) {
+async function runGame(g, idx, total, opts = {}) {
   const roster = online();
   if (roster.length < g.min) {
     banner(`${esc(g.name)} necesita ${g.min} jugadores`, 2200);
     await sleep(2200);
-    return;
+    return {};
   }
   await D.update(r(ROOT()), { g: null, in: null, ev: null });
   inputs = {};
@@ -306,7 +343,8 @@ async function runGame(g, idx, total) {
   }
   await D.update(r(ROOT()), { ...upd, g: null });
   await setState({ phase: 'results', last: pts });
-  await results(g, roster, pts, res.note, idx, total);
+  await results(g, roster, pts, res.note, idx, total, opts);
+  return pts;
 }
 
 function intro(g, roster, idx, total) {
@@ -481,12 +519,13 @@ function play(g, roster) {
 const WIN_LINES = ['{n} está on fire.', '{n}, ¿has estado entrenando a escondidas?', 'Aplausos para {n}. O no, que se lo va a creer.', '{n} gana. Que alguien le pida un control antidoping.', '{n} acaba de demostrar que no tiene vida social.'];
 const LOSE_LINES = ['{n}, eso ha sido lamentable.', '{n} juega como conduce: fatal.', '{n}, ¿estabas jugando o contestando wasaps?', '{n} ha jugado como si llevara seis cubatas. Y a lo mejor los lleva.', '{n}, último. Ni tu madre te defendería.', '{n}, deja el móvil y piensa en lo que has hecho.'];
 
-function results(g, roster, pts, note, idx, total) {
+function results(g, roster, pts, note, idx, total, opts = {}) {
   return new Promise((resolve) => {
     const sorted = roster.slice().sort((a, b) => (pts[b.id] || 0) - (pts[a.id] || 0));
     const totals = roster.map((p) => ({ ...p, score: players[p.id]?.score || 0 })).sort((a, b) => b.score - a.score);
     const maxT = Math.max(1, ...totals.map((p) => p.score));
     const isLast = idx + 1 >= total;
+    const right = opts.right ? opts.right(pts) : null;
     app.innerHTML = `
       <div class="results">
         <h1>${g.emoji} ${esc(g.name)}</h1>
@@ -501,8 +540,8 @@ function results(g, roster, pts, note, idx, total) {
               </div>`).join('')}
           </div>
           <div class="rcol card">
-            <h3>${total > 1 ? 'Clasificación' : 'Puntos totales'}</h3>
-            ${totals.map((p) => `
+            <h3>${right ? right.title : total > 1 ? 'Clasificación' : 'Puntos totales'}</h3>
+            ${right ? right.html : totals.map((p) => `
               <div class="trow">
                 ${avatarHtml(p, 36)}<span class="rname">${esc(p.name)}</span>
                 <span class="tbar"><i style="width:${(p.score / maxT) * 100}%;background:${p.color}"></i></span>
@@ -510,7 +549,7 @@ function results(g, roster, pts, note, idx, total) {
               </div>`).join('')}
           </div>
         </div>
-        <p class="small">${isLast ? 'Último juego…' : 'Siguiente juego en breve'} · 👑 puede pulsar «Seguir» · espacio para continuar</p>
+        <p class="small">${opts.board ? 'Volvemos al tablero…' : isLast ? 'Último juego…' : 'Siguiente juego en breve'} · 👑 puede pulsar «Seguir» · espacio para continuar</p>
         <div class="bar"><i id="rbar"></i></div>
       </div>`;
     sfx.fanfare();
@@ -545,23 +584,24 @@ function results(g, roster, pts, note, idx, total) {
   });
 }
 
-function finalScreen() {
+function finalScreen(opts = {}) {
   return new Promise(async (resolve) => {
-    await setState({ phase: 'final' });
-    const ps = allPlayers().sort((a, b) => (b.score || 0) - (a.score || 0));
+    await setState({ phase: 'final', finalOrder: opts.list ? opts.list.map((p) => p.id) : null });
+    const ps = opts.list || allPlayers().sort((a, b) => (b.score || 0) - (a.score || 0));
+    const label = opts.label || ((p) => `${p.score || 0} pts`);
     const [p1, p2, p3] = ps;
     const slot = (p, n, h) => p ? `
       <div class="pod p${n}">
         <div class="pav">${avatarHtml(p, n === 1 ? 140 : 100)}</div>
         <div class="pname">${esc(p.name)}</div>
-        <div class="ppts">${p.score || 0} pts</div>
+        <div class="ppts">${esc(label(p))}</div>
         <div class="pblock" style="height:${h}px">${n}</div>
       </div>` : '<div class="pod"></div>';
     app.innerHTML = `
       <div class="final">
-        <h1>🏆 Fin de la fiesta 🏆</h1>
+        <h1>${opts.title || '🏆 Fin de la fiesta 🏆'}</h1>
         <div class="podium">${slot(p2, 2, 160)}${slot(p1, 1, 240)}${slot(p3, 3, 110)}</div>
-        <div class="rest">${ps.slice(3).map((p, i) => `<span>${i + 4}. ${esc(p.name)} · ${p.score || 0}</span>`).join('')}</div>
+        <div class="rest">${ps.slice(3).map((p, i) => `<span>${i + 4}. ${esc(p.name)} · ${esc(label(p))}</span>`).join('')}</div>
         <p class="small">Espacio o 👑 para volver al menú</p>
       </div>`;
     sfx.fanfare();

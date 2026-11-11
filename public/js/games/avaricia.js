@@ -135,7 +135,7 @@ export default {
     C.html(`
       <div class="ava">
         <div class="avm" id="avm">—</div>
-        <button class="avb" id="avb" disabled>🪂<br>¡ME PLANTO!</button>
+        <button class="cashbtn" id="avb" disabled>🪂<br>¡ME PLANTO!</button>
         <p id="avs">Espera al despegue…</p>
       </div>`);
     const avm = C.$('#avm'), avb = C.$('#avb'), avs = C.$('#avs');

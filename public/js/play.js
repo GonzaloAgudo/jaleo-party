@@ -96,9 +96,11 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 const screenAngle = () => ((screen.orientation?.angle ?? window.orientation ?? 0) + 360) % 360;
 
 // ---------------- Unirse ----------------
+let joinWatch = null;
 function joinScreen(msg = '') {
   const savedName = localStorage.getItem('jaleo_name') || '';
   let avatar = localStorage.getItem('jaleo_av') || pick(AVATARS);
+  let taken = {};
   top.innerHTML = '';
   app.innerHTML = `
     <div class="join">
@@ -107,20 +109,48 @@ function joinScreen(msg = '') {
       <input id="jc" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD" value="${esc(code)}">
       <label>Tu nombre</label>
       <input id="jn" maxlength="12" autocomplete="nickname" placeholder="Paco el del 5º" value="${esc(savedName)}">
-      <label>Tu careto</label>
-      <div class="avgrid">${AVATARS.map((a) => `<button class="avb ${a === avatar ? 'sel' : ''}" data-a="${a}">${a}</button>`).join('')}</div>
+      <div class="jhead"><label>Tu careto</label><button class="lnk" id="jrnd">🎲 Al azar</button></div>
+      <div class="jprev"><span class="av" id="jpav" style="--c:#b36bff;--s:72px">${esc(avatar)}</span><b id="jpn"></b></div>
+      <div class="avgrid">${AVATARS.map((a) => `<button class="avb" data-a="${a}">${a}<i></i></button>`).join('')}</div>
       <button class="btn huge" id="jgo">¡Entrar!</button>
       <p class="err" id="jerr">${esc(msg)}</p>
     </div>`;
-  app.querySelectorAll('.avb').forEach((b) => {
-    b.onclick = () => {
-      avatar = b.dataset.a;
-      app.querySelectorAll('.avb').forEach((x) => x.classList.toggle('sel', x === b));
-    };
-  });
   const jc = document.getElementById('jc');
-  jc.oninput = () => { jc.value = jc.value.toUpperCase().replace(/[^A-Z]/g, ''); };
-  document.getElementById('jgo').onclick = () => join(jc.value, document.getElementById('jn').value, avatar);
+  const jn = document.getElementById('jn');
+  const paint = () => {
+    if (taken[avatar]) avatar = AVATARS.find((a) => !taken[a]) || avatar;
+    app.querySelectorAll('.avb').forEach((b) => {
+      const who = taken[b.dataset.a];
+      b.classList.toggle('sel', b.dataset.a === avatar);
+      b.classList.toggle('taken', !!who);
+      b.disabled = !!who;
+      b.querySelector('i').textContent = who || '';
+    });
+    document.getElementById('jpav').textContent = avatar;
+    document.getElementById('jpn').textContent = jn.value.trim() || '¿Quién eres?';
+  };
+  // Marca los caretos que ya tienen otros jugadores de esa sala.
+  const watch = () => {
+    joinWatch?.();
+    joinWatch = null;
+    taken = {};
+    if (/^[A-Z]{4}$/.test(jc.value)) {
+      joinWatch = D.onValue(r(`rooms/${jc.value}/players`), (s) => {
+        taken = {};
+        for (const [id, p] of Object.entries(s.val() || {})) if (id !== pid && p.on && p.name && p.avatar) taken[p.avatar] = p.name;
+        paint();
+      });
+    }
+    paint();
+  };
+  app.querySelectorAll('.avb').forEach((b) => {
+    b.onclick = () => { if (!taken[b.dataset.a]) { avatar = b.dataset.a; paint(); } };
+  });
+  document.getElementById('jrnd').onclick = () => { avatar = pick(AVATARS.filter((a) => !taken[a])) || avatar; paint(); };
+  jc.oninput = () => { jc.value = jc.value.toUpperCase().replace(/[^A-Z]/g, ''); watch(); };
+  jn.oninput = paint;
+  document.getElementById('jgo').onclick = () => join(jc.value, jn.value, avatar);
+  watch();
 }
 
 async function join(c, name, avatar) {
@@ -144,6 +174,8 @@ async function join(c, name, avatar) {
       btn.disabled = false; btn.textContent = '¡Entrar!';
       return err('La sala está llena. Te toca mirar.');
     }
+    const twin = Object.entries(ps).find(([id, p]) => id !== pid && p.on && p.name && p.avatar === avatar);
+    if (twin) { btn.disabled = false; btn.textContent = '¡Entrar!'; return err(`Ese careto ya lo tiene ${twin[1].name}. Elige otro.`); }
     const used = new Set(Object.entries(ps).filter(([id, p]) => id !== pid && p.on && p.name).map(([, p]) => p.color));
     const color = mine?.color && !used.has(mine.color) ? mine.color : (COLORS.find((x) => !used.has(x)) || pick(COLORS));
     await D.update(r(`rooms/${c}/players/${pid}`), {
@@ -152,6 +184,8 @@ async function join(c, name, avatar) {
       score: mine?.score || 0,
     });
     code = c;
+    joinWatch?.();
+    joinWatch = null;
     localStorage.setItem('jaleo_name', name);
     localStorage.setItem('jaleo_av', avatar);
     localStorage.setItem('jaleo_code', c);
@@ -228,6 +262,7 @@ function render() {
   let key = `${ph}|${state.seq}|${vip}`;
   if (ph === 'lobby') key += `|${nOn}|${players[pid].score}`;
   if (ph === 'results' || ph === 'final') key += `|${players[pid].score}`;
+  if (ph === 'board') { const b = state.board || {}; key += `|${b.turn}|${b.step}|${b.msg}|${b.pos?.[pid]}`; }
   if (key === renderedKey) return;
   renderedKey = key;
   renderTop();
@@ -237,6 +272,7 @@ function render() {
   if (ph === 'play') return mountGame();
   if (ph === 'results') return results(vip);
   if (ph === 'final') return final(vip);
+  if (ph === 'board') return boardView(vip);
 }
 
 function lobby(vip, nOn) {
@@ -259,6 +295,7 @@ function lobby(vip, nOn) {
           <button class="btn" data-f="5">🎉 Fiesta rápida (5)</button>
           <button class="btn" data-f="8">🔥 Fiesta larga (8)</button>
           <button class="btn" data-f="99">💀 Maratón (todos)</button>
+          <button class="btn alt" data-b="1">🎲 Modo tablero</button>
         </div>
         <h3>O un juego suelto</h3>
         <div class="vlist">
@@ -270,6 +307,7 @@ function lobby(vip, nOn) {
         <button class="btn ghost" id="exit">Cambiar nombre / careto</button>
       </div>`;
     app.querySelectorAll('[data-f]').forEach((b) => { b.onclick = () => { send('sys:pick', { fiesta: +b.dataset.f }); b.textContent = '⏳'; }; });
+    app.querySelector('[data-b]').onclick = (e) => { send('sys:pick', { board: true }); e.target.textContent = '⏳'; };
     app.querySelectorAll('[data-g]').forEach((b) => { b.onclick = () => { send('sys:pick', { game: b.dataset.g }); }; });
   }
   document.getElementById('exit').onclick = () => {
@@ -324,14 +362,69 @@ function results(vip) {
   }
 }
 
+// Tablero: tirar el dado (tocando o agitando) y elegir con quién cambiarse.
+let rollArmed = false;
+const doRoll = () => {
+  if (!rollArmed) return;
+  rollArmed = false;
+  send('sys:roll');
+  navigator.vibrate?.([60, 40, 60]);
+  const b = document.getElementById('broll');
+  if (b) { b.disabled = true; b.textContent = '🎲 …'; }
+};
+motionSubs.add((m) => { if (rollArmed && m.mag > 14) doRoll(); });
+
+function boardView(vip) {
+  const b = state.board || {};
+  const mine = b.pos?.[pid] ?? 0;
+  const turnP = players[b.turn];
+  rollArmed = false;
+  const foot = `<p class="small">Vas en la casilla <b>${mine}</b> de ${b.len || 30}</p>${vip ? '<button class="btn ghost" id="bq">Salir al menú</button>' : ''}`;
+  if (b.step === 'roll' && b.turn === pid) {
+    app.innerHTML = `
+      <div class="wait">
+        <h2>🎲 ¡Te toca tirar!</h2>
+        ${b.bonus ? `<p>Extra del minijuego: <b>+${b.bonus}</b></p>` : ''}
+        <button class="cashbtn" id="broll">🎲<br>¡TIRAR!</button>
+        <p>${sensor.motionSeen ? 'O agita el móvil como un cubilete' : ''}</p>
+        ${foot}
+      </div>`;
+    rollArmed = true;
+    navigator.vibrate?.([100, 60, 100]);
+    document.getElementById('broll').onclick = doRoll;
+  } else if (b.step === 'choose' && b.turn === pid) {
+    const opts = (b.choose || []).filter((id) => players[id]);
+    app.innerHTML = `
+      <div class="vote">
+        <h3>🔀 ¿Con quién te cambias de sitio?</h3>
+        <div class="targets">${opts.map((id) => `
+          <button class="tgt" data-id="${id}" style="--c:${players[id].color}">${avatarHtml({ id, ...players[id] }, 44)}<b>${esc(players[id].name)}</b><small>casilla ${b.pos?.[id] ?? 0}</small></button>`).join('')}</div>
+        ${foot}
+      </div>`;
+    app.querySelectorAll('.tgt').forEach((t) => { t.onclick = () => { send('sys:choose', { target: t.dataset.id }); app.querySelector('h3').textContent = '🔀 ¡Cambiazo!'; }; });
+  } else {
+    app.innerHTML = `
+      <div class="wait">
+        <div class="bigav">${turnP ? avatarHtml({ id: b.turn, ...turnP }, 90) : '<div class="big">🎲</div>'}</div>
+        <h2>${b.turn ? (b.turn === pid ? 'Tu turno' : `Turno de ${esc(turnP?.name || '?')}`) : 'La Ruta del Jaleo'}</h2>
+        <p>${esc(b.msg || 'Mira el tablero en la tele')}</p>
+        ${foot}
+      </div>`;
+  }
+  const q = document.getElementById('bq');
+  if (q) q.onclick = () => { if (confirm('¿Terminar la partida de tablero?')) send('sys:lobby'); };
+}
+
 function final(vip) {
-  const ps = Object.entries(players).filter(([, p]) => p.name).sort((a, b) => (b[1].score || 0) - (a[1].score || 0));
+  const order = state.finalOrder;
+  const ps = order ? order.filter((id) => players[id]).map((id) => [id, players[id]])
+    : Object.entries(players).filter(([, p]) => p.name).sort((a, b) => (b[1].score || 0) - (a[1].score || 0));
   const pos = ps.findIndex(([id]) => id === pid) + 1;
   app.innerHTML = `
     <div class="wait">
       <div class="bigpts">${pos === 1 ? '🏆' : pos === 2 ? '🥈' : pos === 3 ? '🥉' : pos === ps.length ? '🤡' : '😐'}</div>
       <h2>${pos === 1 ? '¡Campeón de la noche!' : `Has quedado ${pos}º de ${ps.length}`}</h2>
-      <p>${pos === ps.length && ps.length > 2 ? 'Te toca pagar la siguiente ronda. Son las normas.' : `${players[pid].score || 0} puntos`}</p>
+      <p>${pos === ps.length && ps.length > 2 ? 'Te toca pagar la siguiente ronda. Son las normas.' : order ? '' : `${players[pid].score || 0} puntos`}</p>
       ${vip ? '<button class="btn" id="lb">Volver al menú</button>' : ''}
     </div>`;
   if (vip) document.getElementById('lb').onclick = () => send('sys:next');
