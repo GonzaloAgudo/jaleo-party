@@ -11,6 +11,9 @@ const CATS = {
   'Momentos incómodos': ['Primera cita', 'Entrevista de trabajo', 'Boda', 'Funeral', 'Cena de Navidad', 'Reunión de vecinos', 'Despedida de soltero', 'Revisión médica', 'Mudanza', 'Divorcio', 'Bautizo', 'Ruptura'],
   'Famosos de la tele': ['Belén Esteban', 'Jesús Calleja', 'Chicote', 'Pedro Piqueras', 'Ibai', 'Paz Padilla', 'Risto Mejide', 'Jorge Javier', 'Arguiñano', 'Bertín Osborne', 'Broncano', 'Ana Obregón'],
   'Animales': ['Pulpo', 'Hámster', 'Jirafa', 'Mosquito', 'Pingüino', 'Cocodrilo', 'Perezoso', 'Paloma', 'Cucaracha', 'Delfín', 'Camello', 'Mapache'],
+  'En la cama': ['Esposas', 'Lencería', 'Vibrador', 'Condón', 'Masaje', 'Fusta', 'Antifaz', 'Nata', 'Kamasutra', 'Gemido', 'Bata', 'Espejo'],
+  'Para emborracharse': ['Tequila', 'Calimocho', 'Absenta', 'Chupito', 'Litrona', 'Ron', 'Botellón', 'Agua de Valencia', 'Jarra', 'Embudo', 'Beer pong', 'Kalimotxo'],
+  'Sitios para liarse': ['Ascensor', 'Probador', 'Coche', 'Playa', 'Baño de bar', 'Portal', 'Piscina', 'Cine', 'Tienda de campaña', 'Despacho', 'Azotea', 'Avión'],
 };
 
 export default {
@@ -59,7 +62,7 @@ export default {
         <div class="qnum">Ronda ${round} de ${ROUNDS} · Tema: <b>${esc(cat)}</b></div>
         <h1 class="q">Mirad vuestra palabra en secreto 🤫</h1>
         <p class="lead">Por turnos, decid <b>una palabra</b> relacionada. Dos vueltas. Empieza:</p>
-        <div class="order">${order.map((p, i) => `<span>${i + 1}. ${avatarHtml(p, 44)} ${esc(p.name)}</span>`).join('')}</div>
+        <div class="torder">${order.map((p, i) => `<span>${i + 1}. ${avatarHtml(p, 44)} ${esc(p.name)}</span>`).join('')}</div>
         <p class="small">Cuando terminéis, pulsad «¡A votar!» en el móvil</p>
         <div class="voters" id="voters"></div>
         <div class="bar"><i id="qbar"></i></div>`;

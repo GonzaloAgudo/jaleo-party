@@ -1,31 +1,36 @@
 import { rankPoints, esc, pick, avatarHtml } from '../util.js';
 
-const MAX_CMDS = 26;
+const MAX_CMDS = 70;
+const COL = { r: 'ROJA', b: 'AZUL' };
+const other = (f) => (f === 'r' ? 'b' : 'r');
 
-// Cada orden dice cómo deben quedar las banderas. `null` = no tocar esa bandera.
+// Cada orden dice cómo deben quedar las banderas (`null` = no tocar esa bandera).
+// `lit` indica que la orden se invierte en «modo al revés»; las trampas nunca se invierten.
 function makeCmd(cur, i) {
-  const tricky = i > 4;
+  const lvl = Math.min(1, i / 40);
   const roll = Math.random();
-  if (tricky && roll < 0.12) return { txt: pick(['¡Sube la VERDE!', '¡Baja la AMARILLA!', '¡Sube la de ESPAÑA!', '¡Baja los BRAZOS!']), r: null, b: null, fake: true };
-  if (tricky && roll < 0.28) {
-    // Trampa: la orden negada siempre significa «no toques nada».
-    const f = pick(['r', 'b']);
-    const col = f === 'r' ? 'ROJA' : 'AZUL';
-    return { txt: cur[f] ? `¡No bajes la ${col}!` : `¡No subas la ${col}!`, [f]: cur[f], [f === 'r' ? 'b' : 'r']: null };
-  }
-  if (tricky && roll < 0.4) {
-    const up = Math.random() < 0.5;
-    return { txt: up ? '¡Sube las DOS!' : '¡Baja las DOS!', r: up, b: up };
-  }
-  if (tricky && roll < 0.5) {
-    const up = !cur.r;
-    return { txt: up ? '¡Roja arriba, azul abajo!' : '¡Roja abajo, azul arriba!', r: up, b: !up };
-  }
-  // Orden simple: cambia una bandera respecto a como está ahora.
   const f = pick(['r', 'b']);
   const up = !cur[f];
-  const col = f === 'r' ? 'ROJA' : 'AZUL';
-  return { txt: up ? `¡Sube la ${col}!` : `¡Baja la ${col}!`, [f]: up, [f === 'r' ? 'b' : 'r']: null };
+  if (i > 4 && roll < 0.08 + lvl * 0.06) return { txt: pick(['¡Sube la VERDE!', '¡Baja la AMARILLA!', '¡Sube la de ESPAÑA!', '¡Baja los BRAZOS!', '¡Sube el ÁNIMO!', '¡Baja la VOZ!']), r: null, b: null, fake: true };
+  if (i > 4 && roll < 0.22 + lvl * 0.06) {
+    return { txt: pick(cur[f] ? [`¡No bajes la ${COL[f]}!`, `¡Ni se te ocurra bajar la ${COL[f]}!`] : [`¡No subas la ${COL[f]}!`, `¡Que no se te ocurra subir la ${COL[f]}!`]), [f]: cur[f], [other(f)]: null, trap: true };
+  }
+  if (i > 8 && roll < 0.34) return { txt: '¡Cambia las DOS!', r: !cur.r, b: !cur.b };
+  if (i > 8 && roll < 0.44) {
+    const g = other(f);
+    return { txt: `¡${up ? 'Sube' : 'Baja'} la ${COL[f]}… no, la ${COL[g]}!`, [g]: !cur[g], [f]: null, lit: true };
+  }
+  if (i > 12 && roll < 0.52) return { txt: `¡Lo contrario de ${up ? 'bajar' : 'subir'} la ${COL[f]}!`, [f]: up, [other(f)]: null, lit: true };
+  if (i > 4 && roll < 0.62) { const u = Math.random() < 0.5; return { txt: u ? '¡Sube las DOS!' : '¡Baja las DOS!', r: u, b: u, lit: true }; }
+  if (i > 4 && roll < 0.7) { const u = !cur.r; return { txt: u ? '¡Roja arriba, azul abajo!' : '¡Roja abajo, azul arriba!', r: u, b: !u, lit: true }; }
+  return { txt: up ? `¡Sube la ${COL[f]}!` : `¡Baja la ${COL[f]}!`, [f]: up, [other(f)]: null, lit: true };
+}
+// En modo al revés, «sube» significa «baja» y viceversa.
+function invert(cmd) {
+  if (!cmd.lit) return cmd;
+  const out = { ...cmd };
+  for (const k of ['r', 'b']) if (cmd[k] !== null && cmd[k] !== undefined) out[k] = !cmd[k];
+  return out;
 }
 
 export default {
@@ -34,9 +39,9 @@ export default {
   emoji: '🚩',
   tag: 'vs',
   min: 1,
-  desc: 'El sargento grita órdenes cada vez más rápido: «¡Sube la roja!», «¡No bajes la azul!», «¡Sube la verde!» (no hay verde, listillo). Cada fallo te quita una vida. El último que quede con banderas gana.',
+  desc: 'El sargento grita órdenes cada vez más rápido y más retorcidas: «¡Sube la roja… no, la azul!», «¡Lo contrario de bajar la azul!», «¡Sube la verde!» (no hay verde, listillo). Y a ratos llega el MODO AL REVÉS. Cada fallo te quita una vida. El último en pie gana.',
   say: 'Obedeced al sargento con las banderas. Cuidado con las trampas. Tres fallos y fuera.',
-  how: ['🚩 Tienes una bandera <b>ROJA</b> y otra <b>AZUL</b>: toca para subirla o bajarla', '👀 Haz lo que diga la tele antes de que acabe la barra', '😈 «No bajes…», «sube la verde»… ojo con las trampas · 3 vidas'],
+  how: ['🚩 Tienes una bandera <b>ROJA</b> y otra <b>AZUL</b>: toca para subirla o bajarla', '👀 Haz lo que diga la tele antes de que acabe la barra (cada vez más corta)', '🔄 En <b>MODO AL REVÉS</b> subir es bajar · «no bajes…» siempre es no tocar · 3 vidas'],
 
   async host(H) {
     const lives = Object.fromEntries(H.players.map((p) => [p.id, 3]));
@@ -67,13 +72,24 @@ export default {
     await H.wait(1200);
     await H.countdown();
     H.pub({ go: true });
+    let reverse = 0;
     for (let i = 0; i < MAX_CMDS; i++) {
-      const cmd = makeCmd(want, i);
+      if (!reverse && i > 14 && Math.random() < 0.12) {
+        reverse = 4 + Math.floor(Math.random() * 4);
+        root.classList.add('rev');
+        H.banner('🔄 ¡MODO AL REVÉS!', 1500);
+        H.say('¡Modo al revés! Subir es bajar.', { interrupt: true });
+        await H.wait(1800);
+      }
+      let cmd = makeCmd(want, i);
+      if (reverse) cmd = invert(cmd);
       if (!cmd.fake) want = { r: cmd.r ?? want.r, b: cmd.b ?? want.b };
-      const windowMs = Math.max(1100, 2300 - i * 55);
+      const windowMs = Math.max(750, 2300 - i * 32);
       const cel = $('#bcmd');
       cel.textContent = cmd.txt;
-      cel.className = `bcmd pop ${cmd.r === true || cmd.b === true ? 'up' : 'down'}`;
+      cel.className = 'bcmd pop';
+      // Para liar: a partir de la mitad, el texto sale pintado de un color al azar.
+      cel.style.color = i > 10 && Math.random() < 0.5 ? pick(['#ff2d4a', '#2f6bff', '#fff3c4']) : '';
       H.say(cmd.txt.replace(/[¡!]/g, ''), { rate: 1.35, interrupt: true });
       const bar = $('#bbar');
       bar.style.transition = 'none';
@@ -100,7 +116,12 @@ export default {
       if (failed.length) H.sfx.bad(); else H.sfx.blip();
       const al = alive();
       if ((H.players.length > 1 && al.length <= 1) || al.length === 0) break;
-      await H.wait(450);
+      if (reverse && --reverse === 0) {
+        root.classList.remove('rev');
+        H.banner('✅ Se acabó el modo al revés', 1200, 'small');
+        await H.wait(1000);
+      }
+      await H.wait(Math.max(200, 450 - i * 5));
     }
     H.pub({ go: false });
     const al = alive().sort((a, b) => lives[b.id] - lives[a.id]);

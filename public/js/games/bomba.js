@@ -69,16 +69,14 @@ export default {
     let nextTick = 0;
     H.loop((dt, time) => {
       if (!live) return;
-      const prog = Math.min(1, (performance.now() - lit) / fuse);
-      const interval = lerp(0.8, 0.12, prog * prog);
+      // Ritmo constante y sin sonido: nadie debe saber cuánto queda de mecha.
       if (time > nextTick) {
-        nextTick = time + interval;
-        (Math.floor(time / interval) % 2 ? H.sfx.tick : H.sfx.tock)();
+        nextTick = time + 0.7;
         bomb.classList.remove('pulse');
         void bomb.offsetWidth;
         bomb.classList.add('pulse');
       }
-      bomb.style.filter = `drop-shadow(0 0 ${10 + prog * 60}px rgba(255,${Math.round(180 - prog * 160)},0,.9))`;
+      bomb.style.filter = 'drop-shadow(0 0 24px rgba(255,140,0,.8))';
     });
 
     const explosions = n >= 2 ? Math.min(n - 1, 3) : 1;

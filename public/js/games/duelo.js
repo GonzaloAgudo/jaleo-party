@@ -92,9 +92,9 @@ export default {
       await H.wait(at - H.now());
       fireAt = at;
       word.textContent = '¡FUEGO!';
-      word.className = 'dword real show';
-      H.sfx.go();
-      H.say('¡Fuego!', { rate: 1.4, interrupt: true });
+      word.className = 'dword fake show';
+      H.say('Fuego', { rate: 1.3, interrupt: true });
+      H.sfx.blip();
       await H.waitUntil(3500, (done) => {
         const iv = H.every(100, () => {
           if (H.players.every((p) => draws[p.id] || !H.online(p.id))) { clearInterval(iv); done(); }

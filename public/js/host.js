@@ -172,7 +172,7 @@ function dispatch(e) {
   if (e.t.startsWith('sys:')) {
     const isVip = e.p === state.vip;
     if (e.t === 'sys:pick' && state.phase === 'lobby' && isVip) {
-      if (d.board) startBoard(); else if (d.fiesta) startFiesta(d.fiesta); else if (d.game) startSingle(d.game);
+      if (d.board) startBoard(typeof d.board === 'number' ? d.board : 10); else if (d.fiesta) startFiesta(d.fiesta); else if (d.game) startSingle(d.game);
     } else if (e.t === 'sys:abort' && isVip && state.phase === 'play') {
       abortGame?.();
     } else if (e.t === 'sys:lobby' && isVip && state.phase === 'board') {
@@ -221,7 +221,7 @@ function lobby() {
           <button class="btn" data-f="5">🎉 Fiesta rápida<small>5 juegos al azar</small></button>
           <button class="btn" data-f="8">🔥 Fiesta larga<small>8 juegos al azar</small></button>
           <button class="btn" data-f="99">💀 Maratón<small>todos los juegos</small></button>
-          <button class="btn alt" data-b="1">🎲 Tablero<small>dados, casillas y minijuegos</small></button>
+          <button class="btn alt" data-b="10">🎲 Tablero<small>10 rondas · pelas, tiendas y botellas</small></button>
         </div>
         <div class="ggrid">
           ${GAME_LIST.map((g) => `
@@ -235,7 +235,7 @@ function lobby() {
     </div>`;
   app.querySelectorAll('[data-f]').forEach((b) => { b.onclick = () => startFiesta(+b.dataset.f); });
   app.querySelectorAll('[data-g]').forEach((b) => { b.onclick = () => startSingle(b.dataset.g); });
-  app.querySelector('[data-b]').onclick = () => startBoard();
+  app.querySelector('[data-b]').onclick = () => startBoard(10);
   renderPlayers();
 }
 
@@ -279,7 +279,7 @@ async function startFiesta(n) {
   }
 }
 
-async function startBoard() {
+async function startBoard(rounds = 10) {
   if (busy) return;
   if (!online().length) return banner('Primero que entre alguien 🙄', 1800);
   busy = true;
@@ -302,7 +302,7 @@ async function startBoard() {
       sfx,
       confetti,
       quit: () => quitToLobby,
-    });
+    }, rounds);
   } catch (e) { console.error(e); } finally {
     busy = false;
     await setState({ phase: 'lobby', game: null });
@@ -443,12 +443,22 @@ function makeH(g, roster, resolve) {
     },
     wait: (ms) => new Promise((res) => H.after(ms, res)),
     // Espera hasta `ms` o hasta que alguien llame a la función `done` que recibe `fn`.
+    // Los temporizadores creados dentro de `setup` se paran al terminar la espera,
+    // para que no sigan vivos en la ronda siguiente.
     waitUntil(ms, setup) {
       return new Promise((res) => {
         let fin = false;
-        const done = () => { if (!fin && !H.ended) { fin = true; res(); } };
-        H.after(ms, done);
+        const mine = [];
+        const done = () => {
+          if (fin || H.ended) return;
+          fin = true;
+          for (const t of mine) { clearTimeout(t); clearInterval(t); timers.delete(t); }
+          res();
+        };
+        mine.push(H.after(ms, done));
+        const before = new Set(timers);
         setup?.(done);
+        for (const t of timers) if (!before.has(t)) mine.push(t);
       });
     },
     loop(fn) {

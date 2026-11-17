@@ -27,6 +27,14 @@ const CARDS = [
   ['Spoiler', 'serie', 'final', 'contar', 'película'], ['Piscina', 'agua', 'nadar', 'verano', 'bañador'],
   ['Divorcio', 'separarse', 'matrimonio', 'abogado', 'pareja'], ['Tupper', 'comida', 'madre', 'plástico', 'táper'],
   ['Michelín', 'grasa', 'tripa', 'gordo', 'neumático'], ['Ibiza', 'isla', 'fiesta', 'discoteca', 'verano'],
+  ['Condón', 'sexo', 'protección', 'goma', 'farmacia'], ['Resacón', 'alcohol', 'cabeza', 'domingo', 'beber'],
+  ['Striptease', 'desnudar', 'bailar', 'ropa', 'barra'], ['Despedida de soltera', 'boda', 'novia', 'amigas', 'fiesta'],
+  ['Sexting', 'mensajes', 'móvil', 'fotos', 'picante'], ['Orgasmo', 'sexo', 'placer', 'fingir', 'cama'],
+  ['Trío', 'tres', 'sexo', 'personas', 'cama'], ['Lencería', 'ropa interior', 'sexy', 'encaje', 'sujetador'],
+  ['Borracho', 'alcohol', 'beber', 'mareo', 'pedo'], ['Nude', 'foto', 'desnudo', 'móvil', 'mandar'],
+  ['Kamasutra', 'posturas', 'sexo', 'libro', 'India'], ['Walk of shame', 'mañana', 'volver', 'casa', 'ropa'],
+  ['Calimocho', 'vino', 'cola', 'beber', 'mezcla'], ['Vibrador', 'juguete', 'pilas', 'placer', 'sexo'],
+  ['Afterhours', 'fiesta', 'mañana', 'discoteca', 'seguir'], ['Beer pong', 'vasos', 'pelota', 'cerveza', 'mesa'],
 ];
 const TURN_S = 60;
 

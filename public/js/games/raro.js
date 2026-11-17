@@ -21,6 +21,10 @@ export default {
     const pairs = shuffle(PAIRS);
     let cur = null;
     let ans = {};
+    let curFit = null;
+    const onResize = () => curFit?.();
+    addEventListener('resize', onResize);
+    H.onEnd(() => removeEventListener('resize', onResize));
     H.on((pid, type, d) => {
       if (type !== 'pick' || !cur || d.r !== cur.r || ans[pid]) return;
       ans[pid] = { i: d.i, t: Math.max(0, (Number(d.t) || H.now()) - cur.at) };
@@ -35,6 +39,14 @@ export default {
       $('#rr').innerHTML = '';
       const g = $('#rg');
       g.style.gridTemplateColumns = `repeat(${cols}, 1fr)`;
+      // Que quepan todas las filas: el tamaño de casilla sale del hueco libre, no solo del ancho.
+      const fit = () => {
+        const cell = Math.min((innerWidth * 0.92) / cols, (innerHeight - 230) / rows * 1.5);
+        g.style.width = `${cell * cols}px`;
+        g.style.fontSize = `${Math.max(18, cell * 0.42)}px`;
+      };
+      fit();
+      curFit = fit;
       g.innerHTML = Array.from({ length: cols * rows }, (_, i) => `<span data-i="${i}">${i === odd ? b : a}</span>`).join('');
       g.classList.add('hide');
       const at = H.now() + 1200;

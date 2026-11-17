@@ -3,6 +3,7 @@
 import { r, D, now } from './fb.js';
 import { AVATARS, COLORS, MAX_PLAYERS, esc, el, uid, clamp, avatarHtml, pick } from './util.js';
 import { GAMES, GAME_LIST, TAGS } from './games/index.js';
+import { ITEMS } from './board.js';
 
 const app = document.getElementById('app');
 const top = document.getElementById('top');
@@ -137,7 +138,15 @@ function joinScreen(msg = '') {
     if (/^[A-Z]{4}$/.test(jc.value)) {
       joinWatch = D.onValue(r(`rooms/${jc.value}/players`), (s) => {
         taken = {};
-        for (const [id, p] of Object.entries(s.val() || {})) if (id !== pid && p.on && p.name && p.avatar) taken[p.avatar] = p.name;
+        const all = s.val() || {};
+        for (const [id, p] of Object.entries(all)) if (id !== pid && p.on && p.name && p.avatar) taken[p.avatar] = p.name;
+        const back = all[localStorage.getItem(`jaleo_pid_${jc.value}`)];
+        const go = document.getElementById('jgo');
+        if (back?.name && !back.on) {
+          go.textContent = `🔄 Volver como ${back.name}`;
+          if (!jn.value.trim()) jn.value = back.name;
+          if (back.avatar && !taken[back.avatar]) avatar = back.avatar;
+        } else if (!go.disabled) go.textContent = '¡Entrar!';
         paint();
       });
     }
@@ -169,6 +178,11 @@ async function join(c, name, avatar) {
     const meta = await D.get(r(`rooms/${c}/meta`));
     if (!meta.exists()) { btn.disabled = false; btn.textContent = '¡Entrar!'; return err('Esa sala no existe. ¿Seguro que no has bebido?'); }
     const ps = (await D.get(r(`rooms/${c}/players`))).val() || {};
+    const saved = localStorage.getItem(`jaleo_pid_${c}`);
+    if (!ps[pid]?.name && saved && saved !== pid && ps[saved]?.name && !ps[saved].on) {
+      pid = saved;
+      sessionStorage.setItem('jaleo_pid', pid);
+    }
     const mine = ps[pid];
     if (!mine?.name && Object.values(ps).filter((p) => p.on && p.name).length >= MAX_PLAYERS) {
       btn.disabled = false; btn.textContent = '¡Entrar!';
@@ -189,7 +203,9 @@ async function join(c, name, avatar) {
     localStorage.setItem('jaleo_name', name);
     localStorage.setItem('jaleo_av', avatar);
     localStorage.setItem('jaleo_code', c);
+    localStorage.setItem(`jaleo_pid_${c}`, pid);
     history.replaceState(null, '', `?c=${c}`);
+    guardBack();
     connect();
   } catch (e) {
     console.error(e);
@@ -197,6 +213,28 @@ async function join(c, name, avatar) {
     btn.textContent = '¡Entrar!';
     err('No hay conexión. Revisa el wifi.');
   }
+}
+
+// Evita salir del juego por un gesto de «atrás» sin querer.
+let guarded = false;
+function guardBack() {
+  const push = () => { if (!history.state?.jaleo) history.pushState({ jaleo: 1 }, ''); };
+  push();
+  if (guarded) return;
+  guarded = true;
+  addEventListener('popstate', () => {
+    if (!code || kicked) return;
+    push();
+    toast('Para salir del juego, cierra la pestaña. Si te sales, vuelve a escanear el QR y recuperarás tu jugador.');
+  });
+  // Chrome solo respeta la entrada del historial si la creó un toque: la rehacemos al tocar.
+  document.addEventListener('pointerdown', push, { capture: true });
+  addEventListener('beforeunload', (e) => { if (code && state.phase && state.phase !== 'lobby') { e.preventDefault(); e.returnValue = ''; } });
+}
+function toast(msg) {
+  const t = el(`<div class="toast">${esc(msg)}</div>`);
+  document.body.append(t);
+  setTimeout(() => t.remove(), 3500);
 }
 
 function connect() {
@@ -262,7 +300,7 @@ function render() {
   let key = `${ph}|${state.seq}|${vip}`;
   if (ph === 'lobby') key += `|${nOn}|${players[pid].score}`;
   if (ph === 'results' || ph === 'final') key += `|${players[pid].score}`;
-  if (ph === 'board') { const b = state.board || {}; key += `|${b.turn}|${b.step}|${b.msg}|${b.pos?.[pid]}`; }
+  if (ph === 'board') key += `|${state.board?.k}`;
   if (key === renderedKey) return;
   renderedKey = key;
   renderTop();
@@ -295,7 +333,9 @@ function lobby(vip, nOn) {
           <button class="btn" data-f="5">🎉 Fiesta rápida (5)</button>
           <button class="btn" data-f="8">🔥 Fiesta larga (8)</button>
           <button class="btn" data-f="99">💀 Maratón (todos)</button>
-          <button class="btn alt" data-b="1">🎲 Modo tablero</button>
+          <button class="btn alt" data-b="6">🎲 Tablero corto (6 rondas)</button>
+          <button class="btn alt" data-b="10">🎲 Tablero (10 rondas)</button>
+          <button class="btn alt" data-b="15">🎲 Tablero largo (15 rondas)</button>
         </div>
         <h3>O un juego suelto</h3>
         <div class="vlist">
@@ -307,7 +347,7 @@ function lobby(vip, nOn) {
         <button class="btn ghost" id="exit">Cambiar nombre / careto</button>
       </div>`;
     app.querySelectorAll('[data-f]').forEach((b) => { b.onclick = () => { send('sys:pick', { fiesta: +b.dataset.f }); b.textContent = '⏳'; }; });
-    app.querySelector('[data-b]').onclick = (e) => { send('sys:pick', { board: true }); e.target.textContent = '⏳'; };
+    app.querySelectorAll('[data-b]').forEach((b) => { b.onclick = () => { send('sys:pick', { board: +b.dataset.b }); b.textContent = '⏳'; }; });
     app.querySelectorAll('[data-g]').forEach((b) => { b.onclick = () => { send('sys:pick', { game: b.dataset.g }); }; });
   }
   document.getElementById('exit').onclick = () => {
@@ -376,37 +416,69 @@ motionSubs.add((m) => { if (rollArmed && m.mag > 14) doRoll(); });
 
 function boardView(vip) {
   const b = state.board || {};
-  const mine = b.pos?.[pid] ?? 0;
+  const me = b.stats?.[pid] || { c: 0, b: 0, items: [], pos: 0 };
   const turnP = players[b.turn];
+  const myTurn = b.turn === pid;
   rollArmed = false;
-  const foot = `<p class="small">Vas en la casilla <b>${mine}</b> de ${b.len || 30}</p>${vip ? '<button class="btn ghost" id="bq">Salir al menú</button>' : ''}`;
-  if (b.step === 'roll' && b.turn === pid) {
+  const stats = `<div class="bstats"><span>🍾 <b>${me.b}</b></span><span>💰 <b>${me.c}</b></span><span>${(me.items || []).map((it) => ITEMS[it]?.e || '').join(' ') || '—'}${me.sh ? ' 🛡️' : ''}</span></div>`;
+  const foot = `<p class="small">Ronda ${b.round || 1} de ${b.rounds || '?'} · casilla ${me.pos}</p>${vip ? '<button class="btn ghost" id="bq">Salir al menú</button>' : ''}`;
+  const pickPlayer = (title) => {
+    const opts = (b.choose || []).filter((id) => players[id]);
     app.innerHTML = `
-      <div class="wait">
-        <h2>🎲 ¡Te toca tirar!</h2>
-        ${b.bonus ? `<p>Extra del minijuego: <b>+${b.bonus}</b></p>` : ''}
+      <div class="vote">${stats}
+        <h3>${esc(title)}</h3>
+        <div class="targets">${opts.map((id) => `
+          <button class="tgt" data-id="${id}" style="--c:${players[id].color}">${avatarHtml({ id, ...players[id] }, 44)}<b>${esc(players[id].name)}</b><small>🍾 ${b.stats?.[id]?.b ?? 0} · 💰 ${b.stats?.[id]?.c ?? 0}</small></button>`).join('')}</div>
+        ${foot}
+      </div>`;
+    app.querySelectorAll('.tgt').forEach((t) => { t.onclick = () => { send('sys:choose', { target: t.dataset.id }); app.querySelector('h3').textContent = '✅ Elegido'; }; });
+  };
+  if (myTurn && (b.step === 'roll' || b.step === 'menu')) {
+    const items = me.items || [];
+    app.innerHTML = `
+      <div class="wait">${stats}
+        <h2>🎲 ¡Tu turno!</h2>
         <button class="cashbtn" id="broll">🎲<br>¡TIRAR!</button>
         <p>${sensor.motionSeen ? 'O agita el móvil como un cubilete' : ''}</p>
+        ${b.step === 'menu' && items.length ? `<h3>…o usa un objeto antes:</h3><div class="itemlist">${items.map((it) => `<button class="itemb" data-it="${it}"><span>${ITEMS[it].e}</span><b>${ITEMS[it].n}</b><small>${ITEMS[it].d}</small></button>`).join('')}</div>` : ''}
         ${foot}
       </div>`;
     rollArmed = true;
     navigator.vibrate?.([100, 60, 100]);
     document.getElementById('broll').onclick = doRoll;
-  } else if (b.step === 'choose' && b.turn === pid) {
-    const opts = (b.choose || []).filter((id) => players[id]);
+    app.querySelectorAll('.itemb').forEach((x) => { x.onclick = () => { rollArmed = false; send('sys:item', { item: x.dataset.it }); app.querySelector('h2').textContent = `${ITEMS[x.dataset.it].e} ¡Usado!`; }; });
+  } else if (myTurn && b.step === 'target') pickPlayer(b.msg || '¿A quién?');
+  else if (myTurn && b.step === 'pick') {
+    app.innerHTML = `<div class="vote">${stats}<h3>🎯 ¿Qué número quieres sacar?</h3><div class="nums">${Array.from({ length: 10 }, (_, i) => `<button data-n="${i + 1}">${i + 1}</button>`).join('')}</div>${foot}</div>`;
+    app.querySelectorAll('[data-n]').forEach((x) => { x.onclick = () => { send('sys:choose', { n: +x.dataset.n }); app.querySelector('h3').textContent = `🎯 Sacarás un ${x.dataset.n}`; }; });
+  } else if (myTurn && b.step === 'shop') {
+    const full = (me.items || []).length >= 3;
     app.innerHTML = `
-      <div class="vote">
-        <h3>🔀 ¿Con quién te cambias de sitio?</h3>
-        <div class="targets">${opts.map((id) => `
-          <button class="tgt" data-id="${id}" style="--c:${players[id].color}">${avatarHtml({ id, ...players[id] }, 44)}<b>${esc(players[id].name)}</b><small>casilla ${b.pos?.[id] ?? 0}</small></button>`).join('')}</div>
+      <div class="vote">${stats}
+        <h3>🏪 Tienda ${full ? '(llevas 3 objetos, no caben más)' : ''}</h3>
+        <div class="itemlist">${Object.entries(ITEMS).map(([k, it]) => `<button class="itemb" data-it="${k}" ${full || me.c < it.p ? 'disabled' : ''}><span>${it.e}</span><b>${it.n} · ${it.p} 💰</b><small>${it.d}</small></button>`).join('')}</div>
+        <button class="btn ghost" id="nobuy">No compro nada</button>
         ${foot}
       </div>`;
-    app.querySelectorAll('.tgt').forEach((t) => { t.onclick = () => { send('sys:choose', { target: t.dataset.id }); app.querySelector('h3').textContent = '🔀 ¡Cambiazo!'; }; });
+    app.querySelectorAll('.itemb').forEach((x) => { x.onclick = () => { send('sys:buy', { item: x.dataset.it }); app.querySelector('h3').textContent = `✅ ${ITEMS[x.dataset.it].n} comprado`; }; });
+    document.getElementById('nobuy').onclick = () => send('sys:buy', {});
+  } else if (myTurn && b.step === 'bottle') {
+    app.innerHTML = `
+      <div class="wait">${stats}
+        <div class="big">🍾</div>
+        <h2>¿Compras la botella de oro?</h2>
+        <p>Cuesta 20 pelas. Tienes ${me.c}.</p>
+        <button class="btn huge" id="by">🍾 ¡Sí, la compro!</button>
+        <button class="btn ghost" id="bn">No, paso</button>
+        ${foot}
+      </div>`;
+    document.getElementById('by').onclick = () => send('sys:buy', { yes: true });
+    document.getElementById('bn').onclick = () => send('sys:buy', { yes: false });
   } else {
     app.innerHTML = `
-      <div class="wait">
+      <div class="wait">${stats}
         <div class="bigav">${turnP ? avatarHtml({ id: b.turn, ...turnP }, 90) : '<div class="big">🎲</div>'}</div>
-        <h2>${b.turn ? (b.turn === pid ? 'Tu turno' : `Turno de ${esc(turnP?.name || '?')}`) : 'La Ruta del Jaleo'}</h2>
+        <h2>${b.turn ? (myTurn ? 'Tu turno' : `Turno de ${esc(turnP?.name || '?')}`) : 'El Barrio del Jaleo'}</h2>
         <p>${esc(b.msg || 'Mira el tablero en la tele')}</p>
         ${foot}
       </div>`;

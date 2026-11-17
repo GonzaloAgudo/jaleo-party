@@ -98,8 +98,7 @@ export default {
     for (let r = 1; r <= ROUNDS; r++) {
       const blind = r === blindRound;
       const bet = r === ROUNDS ? 200 : 100;
-      const u = Math.random();
-      const crashM = Math.min(25, Math.max(1, 0.96 / (1 - u)));
+      const crashM = Math.min(30, 1.2 - Math.log(1 - Math.random()) * 2.4);
       const crashMs = (Math.log(crashM) / K) * 1000;
       if (blind) { H.banner('🙈 Ronda a ciegas', 1800); H.say('Ronda a ciegas. Nadie verá el multiplicador.'); }
       else if (bet > 100) { H.banner('🔥 Doble o nada', 1800); H.say('Última ronda. Se apuesta el doble.'); }

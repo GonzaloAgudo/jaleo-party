@@ -117,7 +117,7 @@ export default {
 
   ctrl(C) {
     C.html(`
-      <div class="cnt">
+      <div class="cntc">
         <h3 id="cq">Mira la tele 👀</h3>
         <div class="cnum" id="cn">0</div>
         <div class="cbtns"><button data-d="-5">−5</button><button data-d="-1">−1</button><button data-d="1">+1</button><button data-d="5">+5</button></div>

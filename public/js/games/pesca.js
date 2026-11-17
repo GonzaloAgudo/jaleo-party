@@ -1,19 +1,19 @@
-import { drawAvatar, rankScores, esc, rand, clamp, pick } from '../util.js';
+import { drawAvatar, rankScores, esc, rand, clamp } from '../util.js';
 
+// zone: ancho de la zona verde (0-1) · speed: vueltas de la aguja por segundo · hits: aciertos seguidos necesarios.
 const FISH = [
-  { id: 'bota', e: '👢', n: 'una bota vieja', pts: 1, diff: 0.5, w: 12 },
-  { id: 'calzon', e: '🩲', n: 'unos calzoncillos (de alguien)', pts: 2, diff: 0.6, w: 8 },
-  { id: 'sardina', e: '🐟', n: 'una sardina', pts: 3, diff: 0.7, w: 14 },
-  { id: 'birra', e: '🍺', n: 'una birra, aún fría', pts: 4, diff: 0.6, w: 6 },
-  { id: 'dorada', e: '🐠', n: 'una dorada', pts: 5, diff: 1, w: 10 },
-  { id: 'pulpo', e: '🐙', n: 'un pulpo', pts: 7, diff: 1.3, w: 6 },
-  { id: 'movil', e: '📱', n: 'un móvil perdido', pts: 8, diff: 0.8, w: 4 },
-  { id: 'ex', e: '💔', n: 'a tu ex (devuélvelo)', pts: -3, diff: 0.7, w: 4 },
-  { id: 'tiburon', e: '🦈', n: '¡UN TIBURÓN!', pts: 12, diff: 1.8, w: 3, far: 0.55 },
-  { id: 'sirena', e: '🧜', n: 'una sirena con resaca', pts: 15, diff: 2, w: 1.2, far: 0.7 },
+  { id: 'bota', e: '👢', n: 'una bota vieja', pts: 1, zone: 0.32, speed: 0.6, hits: 1, w: 10 },
+  { id: 'calzon', e: '🩲', n: 'unos calzoncillos (de alguien)', pts: 2, zone: 0.3, speed: 0.7, hits: 1, w: 7 },
+  { id: 'sardina', e: '🐟', n: 'una sardina', pts: 3, zone: 0.26, speed: 0.8, hits: 1, w: 12 },
+  { id: 'birra', e: '🍺', n: 'una birra, aún fría', pts: 4, zone: 0.24, speed: 0.85, hits: 1, w: 6 },
+  { id: 'dorada', e: '🐠', n: 'una dorada', pts: 5, zone: 0.22, speed: 0.9, hits: 2, w: 9 },
+  { id: 'pulpo', e: '🐙', n: 'un pulpo', pts: 7, zone: 0.18, speed: 1.05, hits: 2, w: 6 },
+  { id: 'movil', e: '📱', n: 'un móvil perdido', pts: 6, zone: 0.22, speed: 1, hits: 2, w: 4 },
+  { id: 'ex', e: '💔', n: 'a tu ex (devuélvelo)', pts: -3, zone: 0.34, speed: 0.7, hits: 1, w: 4 },
+  { id: 'tiburon', e: '🦈', n: '¡UN TIBURÓN!', pts: 12, zone: 0.13, speed: 1.25, hits: 3, w: 2.5 },
+  { id: 'sirena', e: '🧜', n: 'una sirena con resaca', pts: 15, zone: 0.1, speed: 1.4, hits: 3, w: 1.2 },
 ];
-const F = Object.fromEntries(FISH.map((f) => [f.id, f]));
-const LIMIT = 80;
+const LIMIT = 60;
 
 export default {
   id: 'pesca',
@@ -22,28 +22,28 @@ export default {
   tag: 'vs',
   min: 1,
   sensors: true,
-  desc: 'Concurso de pesca en un pantano sospechoso. Lanza la caña con un tirón del móvil, espera a que piquen y engancha de golpe. Luego recoge girando la muñeca, pero suelta cuando el pez tire o se romperá el sedal. Cuanto más lejos lances, más gordo el bicho.',
-  say: 'Lanzad la caña con un tirón, enganchad cuando pique y recoged girando el móvil. Si el pez tira, no recojáis.',
-  how: ['🎣 <b>Tirón hacia delante</b> para lanzar (más fuerte = más lejos)', '❗ Cuando vibre y ponga <b>¡PICA!</b>: tirón hacia arriba', '🌀 Recoge <b>girando el móvil</b> en círculos · si pone <b>¡TIRA!</b>, para'],
+  desc: 'Concurso de pesca exprés en un pantano sospechoso. Lanza, y en cuanto pique aparece una barra con una aguja que va y viene: toca justo cuando esté en la zona verde. Los bichos gordos tienen la zona más pequeña, la aguja más rápida y piden varios aciertos seguidos.',
+  say: 'Lanzad la caña y, cuando pique, tocad justo cuando la aguja esté en la zona verde.',
+  how: ['🎣 Toca <b>LANZAR</b> (o da un tirón al móvil)', '🟩 Cuando pique, toca cuando la <b>aguja esté en verde</b>', '🦈 Los gordos piden varios aciertos seguidos · si fallas, se escapa'],
 
   async host(H) {
     const c = H.canvas();
     const { ctx } = c;
     const score = Object.fromEntries(H.players.map((p) => [p.id, 0]));
     const bag = Object.fromEntries(H.players.map((p) => [p.id, []]));
-    const st = Object.fromEntries(H.players.map((p) => [p.id, { s: 'idle', k: 0, dist: 0, biteT: null, fish: null, fly: null }]));
+    const st = Object.fromEntries(H.players.map((p) => [p.id, { s: 'idle', k: 0, dist: 0, biteT: 0, fish: null, fly: null }]));
     let t = 0;
     let running = false;
 
-    const toIdle = (id, msg) => {
-      const s = st[id];
-      s.s = 'idle';
-      s.k++;
-      H.priv(id, { st: 'idle', k: s.k, msg: msg || '' });
+    const setSt = (id, s, extra = {}) => {
+      const x = st[id];
+      x.s = s;
+      x.k++;
+      H.priv(id, { st: s, k: x.k, ...extra });
     };
     const pickFish = (dist) => {
-      const pool = FISH.filter((f) => !f.far || dist >= f.far);
-      const weights = pool.map((f) => f.w * (1 + dist * f.diff * 1.5));
+      const pool = FISH.filter((f) => f.hits < 3 || dist > 0.45);
+      const weights = pool.map((f) => f.w * (1 + dist * f.hits));
       let x = Math.random() * weights.reduce((a, b) => a + b, 0);
       for (let i = 0; i < pool.length; i++) { x -= weights[i]; if (x <= 0) return pool[i]; }
       return pool[0];
@@ -51,32 +51,23 @@ export default {
 
     H.on((pid, type, d) => {
       const s = st[pid];
-      if (!s || !running) return;
+      if (!s || !running || d.k !== s.k) return;
       if (type === 'cast' && s.s === 'idle') {
-        s.s = 'wait';
         s.dist = clamp(Number(d.p) || 0.5, 0.15, 1);
-        s.biteT = t + rand(2.5, 7);
-        s.k++;
-        H.priv(pid, { st: 'wait', k: s.k });
+        s.biteT = t + rand(0.8, 2.4);
+        setSt(pid, 'wait');
         H.sfx.whoosh();
-      } else if (type === 'hook' && s.s === 'bite' && d.k === s.k) {
-        s.s = 'reel';
-        s.fish = pickFish(s.dist);
-        s.k++;
-        H.priv(pid, { st: 'reel', k: s.k, diff: s.fish.diff });
-        H.sfx.blip();
-      } else if (type === 'land' && s.s === 'reel' && d.k === s.k) {
+      } else if (type === 'land' && s.s === 'fight') {
         const f = s.fish;
         score[pid] += f.pts;
         bag[pid].push(f.e);
         s.fly = { e: f.e, life: 1.4 };
         H.sfx[f.pts >= 10 ? 'fanfare' : f.pts < 0 ? 'bad' : 'coin']();
-        H.banner(`${esc(H.player(pid).name)} ha pescado ${f.e} ${f.n} (${f.pts > 0 ? '+' : ''}${f.pts})`, 1800, 'small');
-        if (f.pts >= 10) H.say(`${H.player(pid).name} ha pescado ${f.n.replace(/[¡!]/g, '')}.`);
-        toIdle(pid, `${f.e} ¡${f.n}! (${f.pts > 0 ? '+' : ''}${f.pts})`);
-      } else if (type === 'snap' && s.s === 'reel' && d.k === s.k) {
+        if (f.pts >= 10) { H.banner(`${esc(H.player(pid).name)} ha pescado ${f.e} ${f.n}`, 1800, 'small'); H.say(`${H.player(pid).name} ha pescado ${f.n.replace(/[¡!]/g, '')}.`); }
+        setSt(pid, 'idle', { msg: `${f.e} ¡${f.n}! (${f.pts > 0 ? '+' : ''}${f.pts})` });
+      } else if (type === 'lost' && s.s === 'fight') {
         H.sfx.bad();
-        toIdle(pid, '💔 Se ha roto el sedal. Era ' + s.fish.n + '.');
+        setSt(pid, 'idle', { msg: `💨 Se ha escapado ${s.fish.n}.` });
       }
     });
 
@@ -85,13 +76,10 @@ export default {
         t += dt;
         for (const [id, s] of Object.entries(st)) {
           if (s.s === 'wait' && t >= s.biteT) {
-            s.s = 'bite';
-            s.k++;
-            s.biteEnd = t + 2.3;
-            H.priv(id, { st: 'bite', k: s.k });
-            H.buzz(id, [200, 80, 200, 80, 200]);
-          } else if (s.s === 'bite' && t >= s.biteEnd) {
-            toIdle(id, '🐟 Se ha escapado. Hay que ser más rápido.');
+            s.fish = pickFish(s.dist);
+            const f = s.fish;
+            setSt(id, 'fight', { zone: f.zone, speed: f.speed, hits: f.hits, big: f.hits });
+            H.buzz(id, [200, 80, 200]);
           }
         }
         if (t >= LIMIT) {
@@ -123,62 +111,44 @@ export default {
       ctx.fillStyle = '#6b4a2b';
       ctx.fillRect(0, Hh - 70, W, 70);
       const n = H.players.length;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
       H.players.forEach((p, i) => {
         const s = st[p.id];
         const x = (W / (n + 1)) * (i + 1);
         const shoreY = Hh - 90;
         const by = shoreY - s.dist * (Hh - sky - 180) - 40;
-        if (s.s !== 'idle') {
-          let bob = Math.sin(time * 3 + i) * 3;
-          if (s.s === 'bite') bob = Math.sin(time * 30) * 10;
-          if (s.s === 'reel') {
-            const inp = H.input(p.id);
-            bob = Math.sin(time * 20) * 4;
-            const prog = clamp((Number(inp.p) || 0) / 100, 0, 1);
-            const tension = clamp((Number(inp.t) || 0) / 100, 0, 1);
-            const ry = by + (shoreY - by) * prog;
-            ctx.strokeStyle = `rgb(255,${Math.round(255 - tension * 200)},${Math.round(255 - tension * 200)})`;
-            ctx.lineWidth = 2 + tension * 3;
-            ctx.beginPath(); ctx.moveTo(x, shoreY); ctx.lineTo(x, ry); ctx.stroke();
-            ctx.font = '40px "Segoe UI Emoji","Apple Color Emoji",sans-serif';
-            ctx.textAlign = 'center';
-            ctx.fillText('❓', x + bob, ry);
-          } else {
-            ctx.strokeStyle = 'rgba(255,255,255,.7)';
-            ctx.lineWidth = 2;
-            ctx.beginPath(); ctx.moveTo(x, shoreY); ctx.quadraticCurveTo(x + 40, (shoreY + by) / 2, x, by + bob); ctx.stroke();
-            ctx.fillStyle = '#ff3b3b';
-            ctx.beginPath(); ctx.arc(x, by + bob, 10, 0, 7); ctx.fill();
-            ctx.fillStyle = '#fff';
-            ctx.beginPath(); ctx.arc(x, by + bob - 5, 6, Math.PI, 0); ctx.fill();
-            if (s.s === 'bite') {
-              ctx.strokeStyle = 'rgba(255,255,255,.6)';
-              for (let k = 1; k <= 3; k++) { ctx.beginPath(); ctx.arc(x, by, ((time * 60 + k * 15) % 45), 0, 7); ctx.stroke(); }
-              ctx.font = '700 28px Bungee, sans-serif';
-              ctx.fillStyle = '#ffd500';
-              ctx.textAlign = 'center';
-              ctx.fillText('¡PICA!', x, by - 30);
-            }
+        if (s.s === 'wait' || s.s === 'fight') {
+          const fight = s.s === 'fight';
+          const bob = fight ? Math.sin(time * 30) * 9 : Math.sin(time * 3 + i) * 3;
+          ctx.strokeStyle = fight ? '#ffd500' : 'rgba(255,255,255,.7)';
+          ctx.lineWidth = fight ? 4 : 2;
+          ctx.beginPath(); ctx.moveTo(x, shoreY); ctx.quadraticCurveTo(x + 40, (shoreY + by) / 2, x, by + bob); ctx.stroke();
+          ctx.fillStyle = '#ff3b3b';
+          ctx.beginPath(); ctx.arc(x, by + bob, 10, 0, 7); ctx.fill();
+          if (fight) {
+            ctx.strokeStyle = 'rgba(255,255,255,.6)';
+            for (let k = 1; k <= 3; k++) { ctx.beginPath(); ctx.arc(x, by, ((time * 60 + k * 15) % 45), 0, 7); ctx.stroke(); }
+            ctx.font = '700 24px Bungee, sans-serif';
+            ctx.fillStyle = '#ffd500';
+            ctx.fillText('¡PICA!', x, by - 32);
           }
         }
         if (s.fly) {
           s.fly.life -= dt;
           ctx.font = `${60 + (1.4 - s.fly.life) * 40}px "Segoe UI Emoji","Apple Color Emoji",sans-serif`;
-          ctx.textAlign = 'center';
           ctx.fillText(s.fly.e, x, shoreY - 40 - (1.4 - s.fly.life) * 120);
           if (s.fly.life <= 0) s.fly = null;
         }
         drawAvatar(ctx, p, x, Hh - 40, 24, { glow: 6 });
         ctx.font = '700 18px Rubik, sans-serif';
         ctx.fillStyle = '#fff';
-        ctx.textAlign = 'center';
-        ctx.fillText(`${p.name} · ${score[p.id]}`, x, Hh - 4);
+        ctx.fillText(`${p.name} · ${score[p.id]}`, x, Hh - 8);
         ctx.font = '22px "Segoe UI Emoji","Apple Color Emoji",sans-serif';
-        ctx.fillText(bag[p.id].slice(-6).join(''), x, Hh - 80);
+        ctx.fillText(bag[p.id].slice(-6).join(''), x, Hh - 84);
       });
       ctx.fillStyle = '#3a2410';
       ctx.font = '700 28px Rubik, sans-serif';
-      ctx.textAlign = 'center';
       ctx.fillText(running ? `⏱ ${Math.max(0, Math.ceil(LIMIT - t))}` : '🎣 LA PESCA', W / 2, 52);
     });
 
@@ -186,7 +156,7 @@ export default {
     await H.wait(800);
     await H.countdown();
     running = true;
-    H.players.forEach((p) => toIdle(p.id));
+    H.players.forEach((p) => setSt(p.id, 'idle'));
   },
 
   ctrl(C) {
@@ -195,80 +165,76 @@ export default {
         <div class="big" id="fi">🎣</div>
         <h2 id="ft">Espera…</h2>
         <p id="fm"></p>
-        <div class="fbars hidden" id="fbars">
-          <label>Recogido</label><div class="prog"><i id="fp"></i></div>
-          <label>Tensión del sedal</label><div class="prog tens"><i id="fq"></i></div>
-        </div>
-        <button class="act hidden" id="fb">🎣 LANZAR</button>
+        <div class="fbar hidden" id="tbar"><i class="tzone" id="tz"></i><b class="tneedle" id="tn"></b></div>
+        <div class="thits" id="th"></div>
+        <button class="act" id="fb" disabled>🎣 LANZAR</button>
       </div>`);
-    const fi = C.$('#fi'), ft = C.$('#ft'), fm = C.$('#fm'), fb = C.$('#fb'), bars = C.$('#fbars');
+    const fi = C.$('#fi'), ft = C.$('#ft'), fm = C.$('#fm'), fb = C.$('#fb');
+    const bar = C.$('#tbar'), zoneEl = C.$('#tz'), needle = C.$('#tn'), hitsEl = C.$('#th');
     let st = 'off';
     let k = 0;
-    let castPeak = 0;
-    let castT = null;
-    let prog = 0, tens = 0, need = 100, pullUntil = 0, nextPull = 0;
-    const sensors = () => C.sensor.motionSeen;
-    const show = (icon, title, msg = '', btn = '') => {
-      fi.textContent = icon;
-      ft.textContent = title;
-      fm.textContent = msg;
-      fb.classList.toggle('hidden', !btn);
-      fb.textContent = btn;
-      bars.classList.toggle('hidden', st !== 'reel');
+    let fight = null;
+    let raf = 0;
+    // La aguja se mueve en el propio móvil: así el retraso de la red no influye.
+    const loop = (ts) => {
+      if (!fight) return;
+      const ph = ((ts - fight.t0) / 1000) * fight.speed;
+      fight.pos = 1 - Math.abs((ph % 2) - 1);
+      needle.style.left = `${fight.pos * 100}%`;
+      if (ts - fight.t0 > 6000 + fight.need * 1500) { finish(false); return; }
+      raf = requestAnimationFrame(loop);
     };
-    const cast = (power) => { if (st !== 'idle') return; st = 'casting'; C.send('cast', { k, p: +power.toFixed(2) }); C.vibrate(60); };
-    const hook = () => { if (st !== 'bite') return; st = 'hooking'; C.send('hook', { k }); C.vibrate(80); };
-    const reel = (amount) => {
-      if (st !== 'reel') return;
-      const pulling = performance.now() < pullUntil;
-      if (pulling) tens += amount * 3.5;
-      else prog += amount;
-      C.$('#fp').style.width = `${Math.min(100, (prog / need) * 100)}%`;
-      if (prog >= need) { st = 'done'; C.send('land', { k }); C.vibrate([60, 40, 60]); }
-      else if (tens >= 100) { st = 'done'; C.send('snap', { k }); C.vibrate(400); }
+    C.onCleanup(() => cancelAnimationFrame(raf));
+    const placeZone = () => {
+      fight.z0 = rand(0.05, 0.95 - fight.zone);
+      zoneEl.style.left = `${fight.z0 * 100}%`;
+      zoneEl.style.width = `${fight.zone * 100}%`;
+      hitsEl.textContent = '🟢'.repeat(fight.got) + '⚪'.repeat(fight.need - fight.got);
     };
-    C.every(100, () => {
-      if (st !== 'reel') return;
-      const now = performance.now();
-      if (now > nextPull && now > pullUntil) {
-        pullUntil = now + rand(700, 1500);
-        nextPull = pullUntil + rand(1200, 2800);
-      }
-      const pulling = now < pullUntil;
-      tens = Math.max(0, tens - (pulling ? 0 : 3));
-      C.$('#fq').style.width = `${Math.min(100, tens)}%`;
-      ft.textContent = pulling ? '🐟 ¡TIRA! ¡NO RECOJAS!' : '🌀 ¡RECOGE!';
-      ft.className = pulling ? 'pull' : '';
-      if (pulling) C.vibrate(60);
-      C.input({ p: Math.round((prog / need) * 100), t: Math.round(tens) });
-    });
-    C.motion((m) => {
-      if (st === 'idle' && m.mag > 11) {
-        if (castT === null) { castT = performance.now(); castPeak = m.mag; C.after(250, () => { cast(clamp((castPeak - 10) / 22, 0.15, 1)); castT = null; }); }
-        else castPeak = Math.max(castPeak, m.mag);
-      } else if (st === 'bite' && m.mag > 11) hook();
-      else if (st === 'reel') reel((m.rot / 22) * m.dt + Math.max(0, m.mag - 4) * m.dt * 0.4);
-    });
-    C.tap(fb, () => {
-      if (st === 'idle') cast(rand(0.3, 0.9));
-      else if (st === 'bite') hook();
-      else if (st === 'reel') reel(5);
-    });
+    const finish = (ok) => {
+      cancelAnimationFrame(raf);
+      const kk = k;
+      fight = null;
+      bar.classList.add('hidden');
+      hitsEl.textContent = '';
+      st = 'sent';
+      C.send(ok ? 'land' : 'lost', { k: kk });
+      C.vibrate(ok ? [60, 40, 60] : 300);
+    };
+    const press = () => {
+      if (st === 'idle') { st = 'casting'; C.send('cast', { k, p: +rand(0.25, 1).toFixed(2) }); C.vibrate(40); fb.disabled = true; return; }
+      if (st !== 'fight' || !fight) return;
+      const p = fight.pos;
+      if (p >= fight.z0 && p <= fight.z0 + fight.zone) {
+        fight.got++;
+        C.vibrate(40);
+        if (fight.got >= fight.need) return finish(true);
+        fight.speed *= 1.2;
+        placeZone();
+      } else finish(false);
+    };
+    C.tap(fb, press);
+    C.motion((m) => { if (st === 'idle' && m.mag > 13) press(); });
     C.onPriv((s) => {
-      if (s.k === undefined || s.k === k && s.st === st) return;
+      if (s.k === undefined || s.k === k) return;
       k = s.k;
       st = s.st;
-      if (st === 'off') show('🎣', 'Prepárate…');
-      else if (st === 'idle') show('🎣', '¡Lanza la caña!', s.msg || (sensors() ? 'Tirón del móvil hacia delante, como una caña' : ''), sensors() ? '' : '🎣 LANZAR');
-      else if (st === 'wait') show('🤫', 'Esperando a que piquen…', 'Quieto. Que no se asusten.');
-      else if (st === 'bite') { show('❗', '¡¡PICA!!', sensors() ? '¡Tirón hacia arriba YA!' : '', sensors() ? '' : '❗ ENGANCHAR'); C.vibrate([200, 80, 200]); }
-      else if (st === 'reel') {
-        prog = 0; tens = 0; need = 100 * (s.diff || 1);
-        pullUntil = 0; nextPull = performance.now() + rand(800, 1600);
-        show('🌀', '🌀 ¡RECOGE!', sensors() ? 'Gira el móvil en círculos como un carrete' : '', sensors() ? '' : '🌀 RECOGER');
-        bars.classList.remove('hidden');
+      fb.disabled = false;
+      if (st === 'off') { ft.textContent = 'Prepárate…'; fb.disabled = true; }
+      else if (st === 'idle') { fi.textContent = '🎣'; ft.textContent = '¡Lanza!'; fm.textContent = s.msg || ''; fb.textContent = '🎣 LANZAR'; }
+      else if (st === 'wait') { fi.textContent = '🤫'; ft.textContent = 'Esperando…'; fm.textContent = ''; fb.disabled = true; }
+      else if (st === 'fight') {
+        fi.textContent = '❗';
+        ft.textContent = s.hits > 2 ? '¡¡ALGO GORDO!!' : '¡PICA!';
+        fm.textContent = 'Toca cuando la aguja esté en verde';
+        fb.textContent = '🎯 ¡YA!';
+        fight = { zone: s.zone, speed: s.speed, need: s.hits, got: 0, t0: performance.now(), pos: 0 };
+        bar.classList.remove('hidden');
+        placeZone();
+        C.vibrate([150, 60, 150]);
+        raf = requestAnimationFrame(loop);
       }
     });
-    C.onPub((p) => { if (p.over) { st = 'over'; show('🏁', 'Fin de la pesca', ''); } });
+    C.onPub((p) => { if (p.over) { st = 'over'; fight = null; bar.classList.add('hidden'); fb.disabled = true; fi.textContent = '🏁'; ft.textContent = 'Fin de la pesca'; } });
   },
 };

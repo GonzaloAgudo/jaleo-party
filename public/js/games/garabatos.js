@@ -1,7 +1,7 @@
 import { rankScores, esc, shuffle, norm, lev, avatarHtml, pick } from '../util.js';
 import { D } from '../fb.js';
 
-const WORDS = ['Resaca', 'Cuñado', 'Despedida de soltero', 'Selfie', 'Ex tóxico', 'Hacienda', 'Suegra', 'Botellón', 'Mojito', 'Influencer', 'Atasco', 'Michelín', 'Paella', 'Torero', 'Vampiro', 'Fontanero', 'Calvo', 'Sirena', 'Tiburón', 'Unicornio', 'Cerveza', 'Bigote', 'Barbacoa', 'Gimnasio', 'Pirata', 'Ovni', 'Kebab', 'Karaoke', 'Tanga', 'Lunes', 'Siesta', 'Ikea', 'Papá Noel', 'Momia', 'Rodilla', 'Sobaco', 'Tinder', 'Vecina', 'Fantasma', 'Zombi', 'Piscina', 'Hamaca', 'Volcán', 'Abuela', 'Dentista', 'Chupito', 'Pañal', 'Moño', 'Bañador', 'Mariachi', 'Discoteca', 'Taxi', 'Croqueta', 'Churros', 'Pulpo', 'Ninja', 'Cohete', 'Botox', 'Tupper', 'Patinete'];
+const WORDS = ['Condón', 'Striptease', 'Esposas', 'Trío', 'Borrachera', 'Vibrador', 'Beer pong', 'Lencería', 'Kamasutra', 'Pezón', 'Nude', 'Ligue', 'Embudo', 'Resaca', 'Cuñado', 'Despedida de soltero', 'Selfie', 'Ex tóxico', 'Hacienda', 'Suegra', 'Botellón', 'Mojito', 'Influencer', 'Atasco', 'Michelín', 'Paella', 'Torero', 'Vampiro', 'Fontanero', 'Calvo', 'Sirena', 'Tiburón', 'Unicornio', 'Cerveza', 'Bigote', 'Barbacoa', 'Gimnasio', 'Pirata', 'Ovni', 'Kebab', 'Karaoke', 'Tanga', 'Lunes', 'Siesta', 'Ikea', 'Papá Noel', 'Momia', 'Rodilla', 'Sobaco', 'Tinder', 'Vecina', 'Fantasma', 'Zombi', 'Piscina', 'Hamaca', 'Volcán', 'Abuela', 'Dentista', 'Chupito', 'Pañal', 'Moño', 'Bañador', 'Mariachi', 'Discoteca', 'Taxi', 'Croqueta', 'Churros', 'Pulpo', 'Ninja', 'Cohete', 'Botox', 'Tupper', 'Patinete'];
 const COLORS = ['#111111', '#ffffff', '#ff3b3b', '#2f6bff', '#1fcc55', '#ffd500', '#ff7a2e', '#b36bff', '#8b5a2b', '#ff9ccf'];
 const ROUND_S = 75;
 
@@ -163,7 +163,7 @@ export default {
     const drawUI = () => {
       C.html(`
         <div class="draw">
-          <div class="dword">Dibuja: <b>${esc(word)}</b></div>
+          <div class="drawword">Dibuja: <b>${esc(word)}</b></div>
           <canvas id="dc" width="1000" height="1000"></canvas>
           <div class="dpal">${COLORS.map((c, i) => `<button data-c="${c}" style="background:${c}" class="${i === 0 ? 'sel' : ''}"></button>`).join('')}</div>
           <div class="dtools"><button data-w="8" class="sel">Fino</button><button data-w="22">Gordo</button><button data-w="60">Brocha</button><button id="dclr">🗑️ Borrar</button><button id="dskip">🔄 Otra</button></div>

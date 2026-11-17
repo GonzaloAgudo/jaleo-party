@@ -10,9 +10,9 @@ export default {
   tag: 'vs',
   min: 1,
   sensors: true,
-  desc: 'Agita tu botella para meterle presión y descórchala cuando quieras: cuanta más presión, más puntos. Pero cada botella tiene un límite secreto… y si lo pasas, te explota en la cara.',
+  desc: 'Agita tu botella para meterle presión y descórchala cuando quieras: cuanta más presión, más puntos. Todas las botellas de la ronda tienen el mismo límite secreto… y si lo pasas, te explota en la cara.',
   say: 'Agitad la botella y descorchad antes de que os explote. Cada botella tiene un límite secreto.',
-  how: ['🫨 <b>Agita el móvil</b> para subir la presión', '🍾 Pulsa <b>DESCORCHAR</b> para asegurar los puntos', '😬 Si el móvil cruje (vibra), estás cerca del límite… o no', '💥 Si te pasas o se acaba el tiempo: 0 puntos'],
+  how: ['🫨 <b>Agita el móvil</b> para subir la presión', '🍾 Pulsa <b>DESCORCHAR</b> para asegurar los puntos', '😬 Cuando cruje (vibra) estás cerca del límite: a todos os avisa en el mismo punto', '💥 Si te pasas o se acaba el tiempo: 0 puntos'],
 
   async host(H) {
     const c = H.canvas();
@@ -177,9 +177,11 @@ export default {
 
     for (round = 1; round <= ROUNDS; round++) {
       st = {};
+      // Mismo límite y mismo aviso para todos en cada ronda: gana quien mejor se la juega, no quien tiene suerte.
+      const thr = rand(58, 96);
+      const creakAt = thr - rand(8, 14);
       for (const p of H.players) {
-        const thr = rand(55, 99);
-        st[p.id] = { p: 0, thr, creakAt: thr - rand(5, 16), state: 'shake', shake: 0, creak: false, score: 0 };
+        st[p.id] = { p: 0, thr, creakAt, state: 'shake', shake: 0, creak: false, score: 0 };
       }
       H.privMany(Object.fromEntries(H.players.map((p) => [p.id, { st: 'wait', round }])));
       H.pub({ ph: 'wait', round });
@@ -218,6 +220,7 @@ export default {
     let active = false;
     let round = 0;
     let creak = false;
+    let lastTap = 0;
     const paint = () => {
       val.textContent = Math.round(p);
       fill.style.height = `${Math.min(100, p)}%`;
@@ -226,14 +229,17 @@ export default {
     C.motion((m) => {
       intensity = intensity * 0.9 + m.mag * 0.1;
       if (!active) return;
-      p += Math.max(0, m.mag - 3.5) * m.dt * 1.1;
+      // Tope de velocidad: agitar más fuerte no da ventaja, solo hace falta agitar.
+      p += Math.min(14, Math.max(0, m.mag - 3.5) * 1.1) * m.dt;
       paint();
       C.input({ p: +p.toFixed(1), s: +intensity.toFixed(1), r: round });
       if (creak && m.mag > 6 && Math.random() < 0.15) C.vibrate(25);
     });
     C.tap(tapB, () => {
       if (!active) return;
-      p += 2.5;
+      const tNow = performance.now();
+      p += Math.min(2.5, (14 * (tNow - lastTap)) / 1000);
+      lastTap = tNow;
       intensity = 10;
       paint();
       C.input({ p: +p.toFixed(1), s: 10, r: round });

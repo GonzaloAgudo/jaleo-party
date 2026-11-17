@@ -13,6 +13,14 @@ const QS = [
   ['¿Tinder o conocer a alguien en un bar?', '📲 Tinder', '🍻 En un bar'], ['¿Dulce o salado?', '🍰 Dulce', '🧂 Salado'],
   ['¿Coche o moto?', '🚗 Coche', '🏍️ Moto'], ['¿Ser famoso o anónimo y rico?', '🌟 Famoso', '🕶️ Anónimo y rico'],
   ['¿Calor o frío?', '🔥 Calor', '❄️ Frío'], ['¿Pelis de miedo o comedias?', '👻 Miedo', '😂 Comedia'],
+  ['¿Luz encendida o apagada?', '💡 Encendida', '🌑 Apagada'], ['¿Por la mañana o por la noche?', '🌅 Mañanero', '🌙 Nocturno'],
+  ['¿Ligar en la discoteca o en Tinder?', '🪩 Discoteca', '📲 Tinder'], ['¿Ducha juntos o cada uno solo?', '🚿 Juntos', '🧍 Solo'],
+  ['¿Despertar con resaca o con alguien al lado?', '🤢 Resaca', '🛏️ Alguien al lado'], ['¿Primera cita en casa o fuera?', '🏠 En casa', '🍽️ Fuera'],
+  ['¿Chupitos de tequila o de Jäger?', '🌵 Tequila', '🦌 Jäger'], ['¿Pijama o en pelotas?', '👕 Pijama', '🍑 En pelotas'],
+  ['¿Quedarte en la fiesta hasta el final o irte con alguien?', '🎉 Hasta el final', '💋 Irme con alguien'],
+  ['¿Sexting o llamada picante?', '💬 Sexting', '📞 Llamada'], ['¿Lencería o nada?', '👙 Lencería', '🙈 Nada'],
+  ['¿Borrachera de cerveza o de vino?', '🍺 Cerveza', '🍷 Vino'], ['¿Tu ex o un desconocido?', '💔 Mi ex', '🎲 Desconocido'],
+  ['¿Hacerlo en el coche o en la playa?', '🚗 Coche', '🏖️ Playa'], ['¿Dormir abrazados o cada uno en su lado?', '🤗 Abrazados', '↔️ Cada uno a lo suyo'],
 ];
 const ROUNDS = 6;
 
